@@ -7,6 +7,9 @@
 .agents/
 .claude/
 
+# Expo generated agent instructions from template (template-specific, not project docs)
+apps/mobile/AGENTS.md
+
 # Env / secrets
 .env
 .env.*
