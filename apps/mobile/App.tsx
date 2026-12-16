@@ -1,11 +1,25 @@
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { MapSmoke } from './src/components/MapSmoke';
+import { MAPBOX_TOKEN } from './src/config/env';
+
 export default function App() {
+  if (!MAPBOX_TOKEN) {
+    return (
+      <View style={styles.fallback}>
+        <Text style={styles.title}>Eventi Campania</Text>
+        <Text style={styles.message}>
+          Configura EXPO_PUBLIC_MAPBOX_TOKEN in .env.local per mostrare la mappa.
+        </Text>
+        <StatusBar style="light" />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Eventi Campania</Text>
-      <Text style={styles.subtitle}>Mappa eventi musicali — M1 in costruzione</Text>
+      <MapSmoke />
       <StatusBar style="auto" />
     </View>
   );
@@ -13,6 +27,10 @@ export default function App() {
 
 const styles = StyleSheet.create({
   container: {
+    flex: 1,
+    backgroundColor: '#0B1F3A',
+  },
+  fallback: {
     flex: 1,
     backgroundColor: '#0B1F3A',
     alignItems: 'center',
@@ -25,7 +43,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginBottom: 8,
   },
-  subtitle: {
+  message: {
     color: '#B7C7DB',
     fontSize: 16,
     textAlign: 'center',
