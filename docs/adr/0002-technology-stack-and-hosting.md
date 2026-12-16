@@ -1,0 +1,3 @@
+# Technology stack and hosting
+
+The system uses TypeScript for the React Native (Expo) mobile app and a separate React web portal, and Python for the backend API and ingestion workers, with Postgres + PostGIS as the primary database and MinIO (S3-compatible) for object storage. Mapbox provides maps and geocoding. A job/queue worker runs scheduled ingestion and sync tasks. This split favors a mobile-first TypeScript client while using Python for scraping/worker ergonomics, and it accepts the cost of maintaining two frontend surfaces plus a Python backend to get strong geo queries and reliable background processing on a managed platform.

@@ -1,0 +1,3 @@
+# Moderation and venue ownership
+
+Venue and event submissions are moderated by us before publication. Venue Managers self-serve sign up (Apple/Google/email+password), then create a new Venue or claim an existing canonical Venue. Both venue linkage and publishing rights require admin approval before anything goes public. Venues are canonical reusable profiles: scrapers or admins may create them, and admins can merge duplicates. Multiple managers may be linked to one Venue, and one manager may manage multiple Venues. After a Venue is verified/approved, its managers' event edits publish immediately but remain auditable; admin can suspend a Venue or unpublish an Event.
