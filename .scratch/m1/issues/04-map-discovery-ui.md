@@ -85,7 +85,21 @@ Verification performed:
   PanResponder pattern); `npx expo-doctor` 20/20; `npx expo config --type
   prebuild` valid. expo/jest pinned to SDK-expected versions (~58.1.4 / ~30.5).
 
-Not verified in this environment:
+Not verified at the time:
 - Visual/behavioral checks on a device or emulator (no Android/iOS simulator
-  available here): pin rendering, sheet gestures, permission prompts and
-  external link opening need a development build run.
+  available then): pin rendering, sheet gestures, permission prompts and
+  external link opening needed a development build run.
+
+Follow-up — device visual pass (Android 16 / API 36 emulator, commit `ff73dca`):
+- Verified on screen: map tiles + pins, date/radius/province/category/free/
+  text filters, sheet drag, detail modal, ticket CTA (click aggregate POST +
+  browser opens), sign-in/save/follow/lists/remove/sign-out, session
+  persistence, "Cerca in quest'area" re-querying the panned center.
+- Fixed from the pass: modal content under the status bar (safe-area insets),
+  location request hanging in pending (last-known + 8 s timeout + unavailable
+  fallback), clipped filter panel (province/city/free-only unreachable),
+  "Cerca in quest'area" hidden under an expanded sheet, "1 eventi" copy.
+- Granted-location branch (auto 25 km + fly-to) verified with a temporary
+  simulated position: the emulator's GMS location provider returns no fix in
+  this image. A real-device smoke check is still worthwhile.
+- Procedure + emulator gotchas saved as the `android-visual-pass` skill.

@@ -7,17 +7,14 @@ CTAs (anonymous browsing, no login required).
 
 ## Setup
 
-1. Copy `.env.example` to `.env.local` and fill in:
+1. Start the local stack and API from the repo root (root `README.md`,
+   "Local development").
+2. Copy `.env.example` to `.env.local` and fill in:
    - `EXPO_PUBLIC_MAPBOX_TOKEN` — a **public** Mapbox token (`pk.…`),
-     restricted in the Mapbox dashboard where possible.
+     restricted in the Mapbox dashboard where possible. No secret Mapbox
+     download token is needed to build (`@rnmapbox/maps` 10.3 / Mapbox 11.33
+     resolves from Mapbox's Maven repo anonymously).
    - `EXPO_PUBLIC_API_URL` — the events API base URL (no trailing slash).
-2. Start the local stack:
-   ```bash
-   docker compose -f infra/docker-compose.yml up -d db
-   # API: migrations + seed (8 venues, 12 events) + server
-   cd services/api && uv sync && uv run alembic upgrade head && uv run events-seed
-   uv run uvicorn events_api.app:app --reload
-   ```
 3. On the Android emulator reach the API with `EXPO_PUBLIC_API_URL=http://10.0.2.2:8000`,
    or run `adb reverse tcp:8000 tcp:8000` and keep `localhost`.
 
@@ -89,6 +86,10 @@ npx expo-doctor
   filters); the granted-location path was verified with a simulated position.
 - The Expo dev-menu floating gear overlays the top-right "Filtri" button in
   development builds; drag it aside or use a release build when testing.
+- `CI=1 npx expo start` disables Metro's file watcher: after JS edits the
+  served bundle stays stale until Metro is restarted with `--clear`.
+- Agent/automation procedure (boot AVD, build dev client, adb-drive UI,
+  screenshots): `.agents/skills/android-visual-pass/SKILL.md`.
 
 ## Not yet covered (M1 follow-up)
 - Real email delivery for signup verification (token sender is a local stub).

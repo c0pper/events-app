@@ -1,0 +1,3 @@
+interface:
+  display_name: "Android Visual Pass"
+  short_description: "Verify the Expo app on an Android emulator"
