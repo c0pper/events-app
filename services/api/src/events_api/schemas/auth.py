@@ -8,7 +8,7 @@ MAX_PASSWORD_BYTES = 72
 
 
 def normalize_email(value: EmailStr) -> EmailStr:
-    return EmailStr(str(value).lower())
+    return str(value).lower()
 
 
 def validate_password_bytes(value: str) -> str:

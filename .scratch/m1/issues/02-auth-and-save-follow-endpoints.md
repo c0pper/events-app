@@ -1,4 +1,4 @@
-Status: claimed
+Status: resolved
 Category: enhancement
 GitHub: https://github.com/c0pper/events-app/issues/3
 
@@ -24,18 +24,70 @@ Consumers can browse anonymously and authenticate via Apple, Google, or email+pa
 - GDPR-friendly account actions: delete/export basics.
 
 **Acceptance criteria:**
-- [ ] Anonymous users can read public event endpoints.
-- [ ] Email+password signup verifies email and supports password reset.
-- [ ] Apple and Google sign-in are supported or stubbed behind a documented provider boundary with tests.
-- [ ] Authenticated users can save/unsave events and follow/unfollow venues.
-- [ ] Users can list their saved events and followed venues.
-- [ ] A user cannot access another user's saved/followed lists.
-- [ ] Account delete/export basics are implemented or explicitly documented as follow-up with rationale.
-- [ ] API tests cover the auth and save/follow happy paths and unauthorized access.
-- [ ] Work is committed locally with a descriptive message.
+- [x] Anonymous users can read public event endpoints.
+- [x] Email+password signup verifies email and supports password reset.
+- [x] Apple and Google sign-in are supported or stubbed behind a documented provider boundary with tests.
+- [x] Authenticated users can save/unsave events and follow/unfollow venues.
+- [x] Users can list their saved events and followed venues.
+- [x] A user cannot access another user's saved/followed lists.
+- [x] Account delete/export basics are implemented or explicitly documented as follow-up with rationale.
+- [x] API tests cover the auth and save/follow happy paths and unauthorized access.
+- [x] Work is committed locally with a descriptive message.
 
 **Out of scope:**
 - Full mobile auth UI.
 - Venue manager claim/approval workflow.
 - Push notifications/alerts.
 - Admin moderation UI.
+
+## Answer
+
+Finished issue #02: added the missing test coverage for the auth and consumer
+save/follow endpoints, and fixed the bugs the tests exposed in the existing
+implementation.
+
+Test suite (38 tests, all passing):
+- `tests/conftest.py` rebuilds a throwaway `events_api_test` database from the
+  alembic migrations on every session (real Postgres+PostGIS via
+  `infra/docker-compose.yml`), truncates between tests, overrides `get_db` with
+  a per-test engine, and captures verification/reset emails via an
+  `EmailSender` override.
+- `tests/test_auth.py`: signup/verify/signin/refresh happy paths, duplicate
+  email, wrong password, unverified-email gate, purpose-mismatched tokens,
+  full password-reset flow (old tokens invalidated via `token_version`), and
+  the Apple/Google provider boundary: signin/link, subject reuse, email
+  conflicts, unverified provider email, malformed claims, 409 links, the 503
+  disabled state, and the production Settings hardening.
+- `tests/test_me.py`: profile, save/unsave, follow/unfollow, list roundtrips,
+  401/403/404 cases, cross-user isolation, export, and account deletion (token
+  dead, user row gone, email reusable).
+- `tests/test_public_reads.py`: anonymous list/detail reads, publish/status
+  filters, city/free/date filters, venue coordinates, ticket links, and the
+  anonymous outbound click aggregate.
+
+Bugs found by the new tests and fixed:
+- `schemas/auth.py` + `core/auth.py`: `EmailStr(...)` used as a constructor —
+  pydantic v2 raises `TypeError`, so every signup/signin/reset/provider request
+  returned 500.
+- `core/auth.py`: `password_reset_token` read the non-existent
+  `Settings.password_reset_ttl` (real field: `password_reset_token_ttl`), so
+  password-reset requests returned 500.
+- `services/auth.py`: `create_user(commit=False)` never flushed, leaving
+  `user.id` None — the first Apple/Google sign-in always failed with a bogus
+  409 "provider already linked".
+- `routers/auth.py`: a signup race in provider sign-in now maps to the
+  email-conflict 409 instead of an unhandled 500.
+- `services/public.py`: venue `location` loads as a geoalchemy2 `WKBElement`,
+  not the EWKT string the parser expected, so `latitude`/`longitude` were
+  always null in public responses; now decoded via `to_shape` (shapely added).
+- `alembic/versions/0002_domain_tables.py`: `sa.JSONB` does not exist in
+  top-level SQLAlchemy — a fresh database could not be migrated at all.
+
+Provider boundary is documented in `services/api/README.md`: the
+`UnverifiedProviderVerifier` stand-in is local-only, auto-disabled in
+production, and must be replaced by a signature/issuer/audience-checking
+verifier before real Apple/Google rollout.
+
+Verification performed:
+- `uv run ruff check .` passed.
+- `uv run pytest` — 38 passed against Postgres 16 + PostGIS 3.4.

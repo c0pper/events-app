@@ -36,6 +36,14 @@ async def create_user(
     db.add(user)
     if commit:
         await _commit_user(db, user)
+    else:
+        # Flush so the caller can use user.id (e.g. to link a provider)
+        # while keeping the insert inside its own transaction.
+        try:
+            await db.flush()
+        except IntegrityError as exc:
+            await db.rollback()
+            raise ValueError("Email is already registered") from exc
     return user
 
 

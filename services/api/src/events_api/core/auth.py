@@ -129,7 +129,7 @@ def email_verification_token(user: User, config: Settings = settings) -> str:
 
 
 def password_reset_token(user: User, config: Settings = settings) -> str:
-    return create_token(user, TokenPurpose.password_reset, config.password_reset_ttl)
+    return create_token(user, TokenPurpose.password_reset, config.password_reset_token_ttl)
 
 
 @dataclass(frozen=True)
@@ -181,7 +181,7 @@ class UnverifiedProviderVerifier:
         return ProviderIdentity(
             provider=provider,
             subject=subject,
-            email=EmailStr(email),
+            email=email,
             email_verified=bool(verified),
         )
 

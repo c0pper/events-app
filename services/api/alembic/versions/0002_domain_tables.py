@@ -9,6 +9,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from geoalchemy2 import Geography
+from sqlalchemy.dialects import postgresql
 
 from alembic import op
 
@@ -148,7 +149,7 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("source", sa.String(length=64), nullable=False),
         sa.Column("external_id", sa.String(length=255), nullable=False),
-        sa.Column("raw_payload", sa.JSONB(), nullable=True),
+        sa.Column("raw_payload", postgresql.JSONB(), nullable=True),
         sa.Column("status", sa.String(length=32), nullable=False),
         sa.Column("title", sa.String(length=300), nullable=True),
         sa.Column("starts_at", sa.DateTime(timezone=True), nullable=True),

@@ -155,9 +155,16 @@ async def provider_signin(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="An account with this email already exists. Sign in and link the provider.",
             )
-        user = await create_user(
-            db, email=identity.email, email_verified=True, commit=False
-        )
+        try:
+            user = await create_user(
+                db, email=identity.email, email_verified=True, commit=False
+            )
+        except ValueError as exc:
+            # Lost a race against a signup using the same email.
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An account with this email already exists. Sign in and link the provider.",
+            ) from exc
         try:
             await link_provider(
                 db, user, identity.provider, identity.subject, commit=True

@@ -1,3 +1,6 @@
+from geoalchemy2.elements import WKBElement, WKTElement
+from geoalchemy2.shape import to_shape
+
 from events_api.core.media import media_url
 from events_api.models.event import Event
 from events_api.models.venue import Venue
@@ -5,15 +8,22 @@ from events_api.schemas.event import EventPublic, TicketLinkPublic
 from events_api.schemas.venue import VenuePublic
 
 
+def _point_coords(location: object) -> tuple[float, float] | None:
+    if location is None:
+        return None
+    if isinstance(location, WKBElement | WKTElement):
+        point = to_shape(location)
+        return float(point.x), float(point.y)
+    if isinstance(location, str) and location.startswith("SRID=4326;POINT("):
+        coords = location.removeprefix("SRID=4326;POINT(").removesuffix(")").split()
+        if len(coords) == 2:
+            return float(coords[0]), float(coords[1])
+    return None
+
+
 def venue_to_public(venue: Venue) -> VenuePublic:
-    latitude = None
-    longitude = None
-    if venue.location is not None:
-        point = venue.location
-        if isinstance(point, str) and point.startswith("SRID=4326;POINT("):
-            coords = point.removeprefix("SRID=4326;POINT(").removesuffix(")").split()
-            if len(coords) == 2:
-                longitude, latitude = map(float, coords)
+    coords = _point_coords(venue.location)
+    longitude, latitude = coords if coords else (None, None)
     return VenuePublic(
         id=venue.id,
         name=venue.name,
