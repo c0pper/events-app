@@ -47,10 +47,12 @@ os.environ["SECRET_KEY"] = "test-secret-key-with-more-than-32-bytes!!"
 os.environ["ALLOW_UNVERIFIED_PROVIDER_TOKENS"] = "true"
 
 from events_api.app import app
-from events_api.core.auth import get_email_sender
+from events_api.core.auth import access_token, get_email_sender
 from events_api.core.config import get_settings
+from events_api.core.geocoding import Coordinates, get_geocoder
 from events_api.db.session import get_db
 from events_api.models.event import Event, TicketLink
+from events_api.models.user import User
 from events_api.models.venue import Venue
 
 API_DIR = Path(__file__).resolve().parents[1]
@@ -128,14 +130,32 @@ def email_capture() -> CaptureEmailSender:
     return CaptureEmailSender()
 
 
+class FakeGeocoder:
+    """Records calls and returns a settable (or absent) result."""
+
+    def __init__(self) -> None:
+        self.result: Coordinates | None = Coordinates(longitude=14.3520, latitude=40.8120)
+        self.calls: list[tuple[str, str | None]] = []
+
+    async def geocode(self, address: str, city: str | None = None) -> Coordinates | None:
+        self.calls.append((address, city))
+        return self.result
+
+
 @pytest.fixture
-async def client(db, email_capture: CaptureEmailSender):
+def geocoder() -> FakeGeocoder:
+    return FakeGeocoder()
+
+
+@pytest.fixture
+async def client(db, email_capture: CaptureEmailSender, geocoder: FakeGeocoder):
     async def override_get_db() -> AsyncGenerator[AsyncSession, None]:
         async with db() as session:
             yield session
 
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_email_sender] = lambda: email_capture
+    app.dependency_overrides[get_geocoder] = lambda: geocoder
     try:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
@@ -147,6 +167,26 @@ async def client(db, email_capture: CaptureEmailSender):
 @pytest.fixture(scope="session")
 def api() -> str:
     return get_settings().api_prefix
+
+
+@pytest.fixture
+async def admin_user(db) -> User:
+    async with db() as session:
+        user = User(
+            email="admin@example.com",
+            email_verified=True,
+            is_admin=True,
+            is_consumer=False,
+        )
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+        return user
+
+
+@pytest.fixture
+def admin_headers(admin_user: User) -> dict[str, str]:
+    return bearer(access_token(admin_user))
 
 
 @pytest.fixture

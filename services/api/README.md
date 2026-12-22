@@ -31,6 +31,25 @@ uv run pytest
 
 `uv run ruff check .` must pass as well.
 
+## Seeding (M1)
+`uv run events-seed` creates an admin account and a representative Campania
+dataset (8 venues, 12 events across lifecycle states, 10 ticket links).
+It is idempotent: re-running updates in place and never duplicates.
+Pass `--admin-email` / `--admin-password` (or leave the defaults for local
+development — the default password is logged with a warning).
+
+## M1 admin write endpoints
+Protected by the admin role (`/api/v1/admin/...`):
+- `POST/PATCH /admin/venues` — create/update; manual `latitude`+`longitude`
+  always wins, otherwise the address is geocoded (Mapbox) when no pin exists.
+- `POST/PATCH /admin/events` — create/update, `published` flag + status
+  lifecycle; naive datetimes are interpreted as Europe/Rome.
+- `POST/DELETE /admin/events/{id}/ticket-links` — one primary link per event,
+  enforced automatically.
+
+Geocoding requires `MAPBOX_TOKEN` in the environment; without a token venue
+writes still succeed (coordinates stay null until a manual pin is provided).
+
 ## Auth & identity providers
 - Email+password accounts verify by email and support password reset; both
   flows are token-based (JWT, HS256) with a `token_version` guard that

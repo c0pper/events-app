@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: resolved
 Category: enhancement
 GitHub: https://github.com/c0pper/events-app/issues/4
 
@@ -23,16 +23,49 @@ An admin or developer can seed representative Campania venues/events and create/
 - Visibility/lifecycle fields: `published` and event status.
 
 **Acceptance criteria:**
-- [ ] A repeatable seed command creates a small realistic Campania dataset without duplicating on re-run.
-- [ ] An admin can create/edit/publish a venue and event through a protected API or minimal admin screen.
-- [ ] Venue address geocoding populates coordinates and accepts manual overrides.
-- [ ] Events created through the seed/admin path appear in `GET /api/v1/events`.
-- [ ] Ticket links appear on event detail responses.
-- [ ] Seed/admin writes are covered by tests or a documented manual verification script.
-- [ ] Work is committed locally with a descriptive message.
+- [x] A repeatable seed command creates a small realistic Campania dataset without duplicating on re-run.
+- [x] An admin can create/edit/publish a venue and event through a protected API or minimal admin screen.
+- [x] Venue address geocoding populates coordinates and accepts manual overrides.
+- [x] Events created through the seed/admin path appear in `GET /api/v1/events`.
+- [x] Ticket links appear on event detail responses.
+- [x] Seed/admin writes are covered by tests or a documented manual verification script.
+- [x] Work is committed locally with a descriptive message.
 
 **Out of scope:**
 - Full React admin portal from M3.
 - Venue manager self-serve signup/claims.
 - External ingestion adapters.
 - Image upload UI beyond storing an image key/reference if trivial.
+
+## Answer
+
+Implemented the M1 seed and the minimal admin data-entry API.
+
+- `events-seed` console command (`src/events_api/seed.py`): creates an admin
+  account plus 8 venues across Campania provinces, 12 events in mixed lifecycle
+  states (scheduled, sold_out, postponed, cancelled, one draft) and 10 ticket
+  links. Idempotent upserts keyed by normalized venue name, (venue, title,
+  start) for events and (event, URL) for links — re-running updates in place
+  with stable IDs. Event dates are generated relative to today (Europe/Rome)
+  so demos always show upcoming events.
+- Admin write endpoints (`routers/admin.py`, router-level admin-role guard):
+  `POST/PATCH /admin/venues`, `POST/PATCH /admin/events`,
+  `POST/DELETE /admin/events/{id}/ticket-links` with automatic single-primary
+  enforcement. Naive datetimes are interpreted as Europe/Rome; drafts stay
+  invisible until `published`.
+- Geocoding boundary (`core/geocoding.py`): `MapboxGeocoder` against the
+  Mapbox Search Geocoding v6 API, restricted to an Italy/Campania bbox,
+  returns coordinates or None on any failure. Manual `latitude`+`longitude`
+  always wins; auto-geocode only fills a missing pin (never silently moves an
+  existing one). Without `MAPBOX_TOKEN` writes still succeed with null
+  coordinates.
+
+Verification performed:
+- `uv run pytest` — 68 passed (new: admin access control and CRUD lifecycle
+  tests, geocoder unit tests via httpx MockTransport covering params, empty
+  results, server/network failures and malformed payloads, seed idempotency
+  and public-API visibility).
+- `uv run ruff check .` passed.
+- Live smoke on the dev database: `alembic upgrade head`, `events-seed` twice
+  (second run: 0 new rows), uvicorn serving 8 events with venue coordinates and
+  ticket links on detail.
