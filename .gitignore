@@ -4,8 +4,8 @@
 .vscode/
 
 # Local agent config (keep installed skills lock)
-.agents/
-.claude/
+# .agents/
+# .claude/
 
 # Expo generated agent instructions from template (template-specific, not project docs)
 apps/mobile/AGENTS.md
