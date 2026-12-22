@@ -60,6 +60,8 @@ make api-test      # pytest (needs the Postgres container: uses a throwaway even
 make mobile-check  # tsc --noEmit + expo lint + jest
 ```
 
+CI (`.github/workflows/ci.yml`) runs the same checks on every push/PR, with PostGIS and LocalStack S3 service containers so the upload tests run for real, plus an Android prebuild and JS bundle export for the mobile app.
+
 Package details:
 - `services/api/README.md` — endpoints, auth/provider boundary, seeding, admin writes, image uploads
 - `apps/mobile/README.md` — app behaviour, live API wiring test, emulator notes

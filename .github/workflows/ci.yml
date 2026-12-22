@@ -24,9 +24,21 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      s3:
+        # Same object storage as the local stack (see infra/docker-compose.yml).
+        image: localstack/localstack:3.8
+        env:
+          SERVICES: s3
+        ports:
+          - 9000:4566
+        options: >-
+          --health-cmd "curl -sf http://localhost:4566/_localstack/health | grep -q 's3.*running'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.16"
       - name: Set up Python
@@ -35,6 +47,16 @@ jobs:
         run: uv sync --frozen
       - name: Lint
         run: uv run ruff check .
+      - name: Wait for S3 (LocalStack)
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:9000/_localstack/health | grep -q '"s3": "running"'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "LocalStack S3 did not become ready" >&2
+          exit 1
       - name: Test
         run: uv run pytest -q
 
@@ -44,8 +66,8 @@ jobs:
       run:
         working-directory: apps/mobile
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -58,3 +80,7 @@ jobs:
         run: npx expo lint
       - name: Test
         run: npm test
+      - name: Prebuild (Android config plugins)
+        run: npx expo prebuild --platform android --no-install
+      - name: Export JS bundle (Android)
+        run: npx expo export --platform android --output-dir /tmp/expo-export
