@@ -25,6 +25,8 @@ Mobile-first product for discovering local music events in Campania, Italy.
 2. **M2**: Ingestion pipeline (TicketOne + Eventbrite + manual) with 6h sync + manual run, dedupe/review queue.
 3. **M3**: Venue manager portal + admin moderation (claims/approvals/dedupe/source ops).
 
+Delivery order: M1 is finished and hosted before M2/M3 start, so later milestones are added on top of a live deployment (ADR `docs/adr/0010-host-milestone-1-before-m2.md`).
+
 ## Local development
 
 Prerequisites: Docker, [uv](https://docs.astral.sh/uv/) (Python 3.12), Node.js + npm; JDK 21 and the Android SDK for the mobile app.

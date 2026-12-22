@@ -11,6 +11,7 @@ This plan turns `docs/PRODUCT-SPEC.md` into buildable milestones. It preserves t
 - Campania/Italy, Italian-only UI, EUR/24h formats, Europe/Rome timezone.
 - Minimal privacy: no ad pixels/3rd-party analytics SDK; only anonymous aggregate outbound-click counts in own DB.
 - Dedupe rule: Source Listings -> Canonical Event (venue + start datetime + fuzzy title; uncertain -> review queue); venue-manager data wins conflicts; keep all ticket/source links.
+- Delivery order: finish and host M1 before starting M2/M3, then add on top of the live deployment (ADR 0010).
 
 ## Proposed repo layout (implementation detail, confirm before coding)
 ```text
@@ -111,7 +112,7 @@ This plan turns `docs/PRODUCT-SPEC.md` into buildable milestones. It preserves t
 5. **Auth across RN + React web + Python API**: pick token/session strategy compatible with Apple/Google/email+password and role checks.
 
 ## Definition of done (v1 baseline)
-- M1 live/demoable for Campania discovery on seeded data.
+- M1 complete and hosted for Campania discovery on seeded data (deployed as-is before M2 starts — ADR 0010).
 - M2 imports TicketOne+Eventbrite+manual into dedupe/review/publish pipeline on 6h schedule + manual run.
 - M3 enables venue-manager self-serve + admin approval/moderation.
 - All decisions in `docs/PRODUCT-SPEC.md` and ADRs remain true (or changes recorded as new ADRs).
