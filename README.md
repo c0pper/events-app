@@ -18,6 +18,7 @@ Mobile-first product for discovering local music events in Campania, Italy.
 - `docs/IMPLEMENTATION-PLAN.md` — milestone plan (M1–M3)
 - `docs/adr/` — architecture/decision records
 - `GLOSSARY.md` — domain language
+- `openspec/changes/` — planned implementation changes (OpenSpec: run `openspec list` for status; each change has proposal, specs, design, tasks)
 
 ## v1 milestones (summary)
 
