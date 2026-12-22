@@ -3,11 +3,12 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
 from events_api.db.session import Base
 from events_api.models.enums import EventStatus, PriceType
+from events_api.models.venue import Venue
 
 
 class Event(Base):
@@ -39,6 +40,11 @@ class Event(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    venue: Mapped[Venue] = relationship(lazy="joined")
+    ticket_links: Mapped[list["TicketLink"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin"
     )
 
 

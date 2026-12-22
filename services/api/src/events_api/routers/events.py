@@ -6,59 +6,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from events_api.core.media import media_url
 from events_api.db.session import get_db
 from events_api.models.enums import EventStatus
 from events_api.models.event import Event, TicketLink
 from events_api.models.venue import Venue
-from events_api.schemas.event import EventPublic, TicketLinkPublic
-from events_api.schemas.venue import VenuePublic
+from events_api.schemas.event import EventPublic
+from events_api.services.public import event_to_public
 
 router = APIRouter(prefix="/events", tags=["events"])
-
-
-def _venue_public(venue: Venue) -> VenuePublic:
-    latitude = None
-    longitude = None
-    if venue.location is not None:
-        point = venue.location
-        if isinstance(point, str) and point.startswith("SRID=4326;POINT("):
-            coords = point.removeprefix("SRID=4326;POINT(").removesuffix(")").split()
-            if len(coords) == 2:
-                longitude, latitude = map(float, coords)
-    return VenuePublic(
-        id=venue.id,
-        name=venue.name,
-        address=venue.address,
-        city=venue.city,
-        province=venue.province,
-        region=venue.region,
-        country=venue.country,
-        verification=venue.verification,
-        latitude=latitude,
-        longitude=longitude,
-    )
-
-
-def _event_public(event: Event) -> EventPublic:
-    return EventPublic(
-        id=event.id,
-        venue_id=event.venue_id,
-        venue=_venue_public(event.venue) if event.venue else None,
-        title=event.title,
-        description=event.description,
-        category=event.category,
-        starts_at=event.starts_at,
-        ends_at=event.ends_at,
-        lineup_text=event.lineup_text,
-        price_type=event.price_type,
-        price_min=event.price_min,
-        price_max=event.price_max,
-        price_note=event.price_note,
-        image_url=media_url(event.image_key),
-        status=event.status,
-        ticket_links=[TicketLinkPublic.model_validate(link) for link in event.ticket_links],
-    )
 
 
 @router.get("", response_model=list[EventPublic])
@@ -90,7 +45,7 @@ async def list_events(
         query = query.join(Venue, Event.venue_id == Venue.id)
     query = query.order_by(Event.starts_at.asc()).limit(limit)
     result = await db.execute(query)
-    return [_event_public(event) for event in result.scalars().all()]
+    return [event_to_public(event) for event in result.scalars().all()]
 
 
 @router.get("/{event_id}", response_model=EventPublic)
@@ -107,7 +62,7 @@ async def get_event(event_id: UUID, db: AsyncSession = Depends(get_db)) -> Event
         from fastapi import HTTPException
 
         raise HTTPException(status_code=404, detail="Event not found")
-    return _event_public(event)
+    return event_to_public(event)
 
 
 @router.post("/{ticket_link_id}/click", response_model=dict[str, int])
