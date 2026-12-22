@@ -18,6 +18,16 @@ import {
 
 import type { EventDTO } from '../api/types';
 import {
+  ApiError,
+  followVenue,
+  listFollowedVenues,
+  listSavedEvents,
+  saveEvent,
+  unfollowVenue,
+  unsaveEvent,
+} from '../api/auth';
+import type { AuthSession } from '../api/auth';
+import {
   DEFAULT_FILTERS,
   type Filters,
   type SortMode,
@@ -31,9 +41,11 @@ import {
   RADIUS_OPTIONS,
   type GeoPoint,
 } from '../lib/presets';
+import { useSession } from '../session/SessionContext';
 import { EventDetail } from './EventDetail';
 import { EventsSheet } from './EventsSheet';
 import { ChipRow } from './FilterChips';
+import { ProfileModal } from './ProfileModal';
 import { useDiscovery } from './useDiscovery';
 import { useLocation } from './useLocation';
 
@@ -56,6 +68,7 @@ function roughlyEqual(a: GeoPoint, b: GeoPoint, epsilonDeg = 0.02): boolean {
 
 export function EventMapScreen() {
   const { status: locationStatus, location } = useLocation();
+  const { session, setSession } = useSession();
 
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [sort, setSort] = useState<SortMode>('soonest');
@@ -64,6 +77,9 @@ export function EventMapScreen() {
   const [showFilters, setShowFilters] = useState(false);
   const [areaDirty, setAreaDirty] = useState(false);
   const [selected, setSelected] = useState<EventDTO | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [savedIds, setSavedIds] = useState<readonly string[]>([]);
+  const [followedIds, setFollowedIds] = useState<readonly string[]>([]);
 
   const cameraRef = useRef<Camera>(null);
   const mapCenterRef = useRef<GeoPoint | null>(null);
@@ -89,6 +105,85 @@ export function EventMapScreen() {
       cameraRef.current.flyTo([location.longitude, location.latitude], 600);
     }
   }, [location]);
+
+  // Saved/followed markers: fetched per session (empty while signed out).
+  const savedSet = useMemo(
+    () => new Set(session ? savedIds : []),
+    [session, savedIds],
+  );
+  const followedSet = useMemo(
+    () => new Set(session ? followedIds : []),
+    [session, followedIds],
+  );
+
+  const reloadSaved = useCallback((activeSession: AuthSession) => {
+    listSavedEvents(activeSession)
+      .then((events) => setSavedIds(events.map((event) => event.id)))
+      .catch(() => undefined);
+  }, []);
+
+  const reloadFollowed = useCallback((activeSession: AuthSession) => {
+    listFollowedVenues(activeSession)
+      .then((venues) => setFollowedIds(venues.map((venue) => venue.id)))
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (!session) {
+      return;
+    }
+    reloadSaved(session);
+    reloadFollowed(session);
+  }, [session, reloadSaved, reloadFollowed]);
+
+  const toggleSave = async (event: EventDTO) => {
+    if (!session) {
+      setProfileOpen(true);
+      return;
+    }
+    const wasSaved = savedSet.has(event.id);
+    try {
+      if (wasSaved) {
+        await unsaveEvent(session, event.id);
+      } else {
+        await saveEvent(session, event.id);
+      }
+      setSavedIds((ids) =>
+        wasSaved ? ids.filter((id) => id !== event.id) : [...ids, event.id],
+      );
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        setSession(null);
+        setProfileOpen(true);
+      }
+    }
+  };
+
+  const toggleFollow = async (event: EventDTO) => {
+    const venueId = event.venue?.id;
+    if (!session || !venueId) {
+      if (!session) {
+        setProfileOpen(true);
+      }
+      return;
+    }
+    const wasFollowing = followedSet.has(venueId);
+    try {
+      if (wasFollowing) {
+        await unfollowVenue(session, venueId);
+      } else {
+        await followVenue(session, venueId);
+      }
+      setFollowedIds((ids) =>
+        wasFollowing ? ids.filter((id) => id !== venueId) : [...ids, venueId],
+      );
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        setSession(null);
+        setProfileOpen(true);
+      }
+    }
+  };
 
   const { events, loading, error, refresh } = useDiscovery(
     activeCenter,
@@ -210,6 +305,13 @@ export function EventMapScreen() {
           returnKeyType="search"
         />
         <Pressable
+          style={styles.accountButton}
+          onPress={() => setProfileOpen(true)}
+          accessibilityLabel="Area personale"
+        >
+          <Text style={styles.accountIcon}>{session ? '👤' : '🔐'}</Text>
+        </Pressable>
+        <Pressable
           style={styles.filterButton}
           onPress={() => setShowFilters((value) => !value)}
         >
@@ -290,7 +392,21 @@ export function EventMapScreen() {
         onRefresh={refresh}
       />
 
-      <EventDetail event={selected} onClose={() => setSelected(null)} />
+      <EventDetail
+        event={selected}
+        onClose={() => setSelected(null)}
+        saved={selected != null && savedSet.has(selected.id)}
+        following={selected?.venue != null && followedSet.has(selected.venue.id)}
+        onToggleSave={toggleSave}
+        onToggleFollow={toggleFollow}
+      />
+
+      <ProfileModal
+        visible={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        onSavedChanged={() => session && reloadSaved(session)}
+        onFollowedChanged={() => session && reloadFollowed(session)}
+      />
     </View>
   );
 }
@@ -328,6 +444,16 @@ const styles = StyleSheet.create({
   filterButtonText: {
     color: '#FFFFFF',
     fontWeight: '600',
+  },
+  accountButton: {
+    backgroundColor: 'rgba(11, 31, 58, 0.92)',
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  accountIcon: {
+    fontSize: 16,
   },
   filtersPanel: {
     backgroundColor: 'rgba(11, 31, 58, 0.96)',

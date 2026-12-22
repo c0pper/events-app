@@ -26,22 +26,51 @@ interface EventDetailProps {
   /** The event as known from the list/pin; fresh data is fetched on open. */
   event: EventDTO | null;
   onClose: () => void;
+  saved: boolean;
+  following: boolean;
+  onToggleSave: (event: EventDTO) => void;
+  onToggleFollow: (event: EventDTO) => void;
 }
 
-export function EventDetail({ event, onClose }: EventDetailProps) {
+export function EventDetail({
+  event,
+  onClose,
+  saved,
+  following,
+  onToggleSave,
+  onToggleFollow,
+}: EventDetailProps) {
   if (!event) {
     return null;
   }
   // Keyed remount per event: inner state resets naturally when switching events.
-  return <DetailContent key={event.id} fallback={event} onClose={onClose} />;
+  return (
+    <DetailContent
+      key={event.id}
+      fallback={event}
+      onClose={onClose}
+      saved={saved}
+      following={following}
+      onToggleSave={onToggleSave}
+      onToggleFollow={onToggleFollow}
+    />
+  );
 }
 
 function DetailContent({
   fallback,
   onClose,
+  saved,
+  following,
+  onToggleSave,
+  onToggleFollow,
 }: {
   fallback: EventDTO;
   onClose: () => void;
+  saved: boolean;
+  following: boolean;
+  onToggleSave: (event: EventDTO) => void;
+  onToggleFollow: (event: EventDTO) => void;
 }) {
   const [data, setData] = useState<EventDTO>(fallback);
   const [loading, setLoading] = useState(true);
@@ -125,6 +154,27 @@ function DetailContent({
           <View style={styles.block}>
             <Text style={styles.blockLabel}>Prezzo</Text>
             <Text style={styles.price}>{formatPrice(data)}</Text>
+          </View>
+
+          <View style={styles.actionsRow}>
+            <Pressable
+              style={[styles.actionButton, saved && styles.actionButtonActive]}
+              onPress={() => onToggleSave(data)}
+            >
+              <Text style={styles.actionText}>
+                {saved ? 'Salvato' : 'Salva evento'}
+              </Text>
+            </Pressable>
+            {data.venue != null && (
+              <Pressable
+                style={[styles.actionButton, following && styles.actionButtonActive]}
+                onPress={() => onToggleFollow(data)}
+              >
+                <Text style={styles.actionText}>
+                  {following ? 'Locale seguito' : 'Segui il locale'}
+                </Text>
+              </Pressable>
+            )}
           </View>
 
           {data.lineup_text != null && (
@@ -235,6 +285,28 @@ const styles = StyleSheet.create({
   },
   block: {
     marginBottom: 20,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 20,
+  },
+  actionButton: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.10)',
+    borderColor: '#1D3A61',
+    borderRadius: 12,
+    borderWidth: 1,
+    flex: 1,
+    paddingVertical: 12,
+  },
+  actionButtonActive: {
+    backgroundColor: '#E11D48',
+    borderColor: '#E11D48',
+  },
+  actionText: {
+    color: '#DCE6F5',
+    fontWeight: '600',
   },
   blockLabel: {
     color: '#8FA3C4',

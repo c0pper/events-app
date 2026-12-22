@@ -35,7 +35,8 @@
           "locationWhenInUsePermission": "Usa la posizione per mostrare gli eventi musicali vicino a te."
         }
       ],
-      "@rnmapbox/maps"
+      "@rnmapbox/maps",
+      "expo-secure-store"
     ]
   }
 }

@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { EventMapScreen } from './src/discovery/EventMapScreen';
 import { MAPBOX_TOKEN } from './src/config/env';
+import { SessionProvider } from './src/session/SessionContext';
 
 if (MAPBOX_TOKEN) {
   Mapbox.setAccessToken(MAPBOX_TOKEN);
@@ -24,7 +25,9 @@ export default function App() {
 
   return (
     <View style={styles.container}>
-      <EventMapScreen />
+      <SessionProvider>
+        <EventMapScreen />
+      </SessionProvider>
       <StatusBar style="auto" />
     </View>
   );

@@ -45,18 +45,39 @@ npm start
   current map center.
 - **Ticket links**: the primary CTA ("Biglietti / Info") records an anonymous
   aggregate click via the API and then opens the external URL.
+- **Account (optional)**: browsing is anonymous. The top-bar account button
+  opens the personal area: sign in / register (email+password) and, once
+  logged in, the Salvate/Seguiti lists. The event detail screen offers
+  "Salva evento" and "Segui il locale"; tapping them while signed out
+  opens the sign-in form. Sessions live in `expo-secure-store`.
+  - Email signup needs the verification email; for local demos use the
+    seeded consumer account (`demo@example.com` / `demo-password-123` from
+    `uv run events-seed`).
+
+## Live wiring test
+`npm test` runs two jest projects: the unit suite and `live-api`, which
+exercises the app's real client against a running backend. It no-ops with
+a warning when the API is unreachable. To run it for real:
+
+```bash
+# in services/api:
+uv run events-seed
+uv run uvicorn events_api.app:app --port 8000
+# then, with EXPO_PUBLIC_API_URL pointing at it:
+EXPO_PUBLIC_API_URL=http://localhost:8000 npm test
+```
 
 ## Commands
 ```bash
 npm start
 npm run android
 npm run ios
-npm test          # jest via jest-expo
+npm test          # jest: unit + live-api projects
 npx tsc --noEmit
 npx expo lint
 npx expo-doctor
 ```
 
 ## Not yet covered (M1 follow-up)
-- Login UI + save/follow screens (API endpoints are ready).
-- Image upload flow for event pictures.
+- Device/emulator visual pass (development build run).
+- Real email delivery for signup verification (token sender is a local stub).
