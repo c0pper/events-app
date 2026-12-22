@@ -23,6 +23,7 @@ async def test_seed_creates_dataset_and_admin(client, api, db):
     stats = seed_run()
 
     assert stats.admin_created is True
+    assert stats.demo_created is True
     assert stats.venues_created == SEED_VENUES
     assert stats.events_created == SEED_EVENTS
     assert stats.ticket_links_created == SEED_TICKET_LINKS
@@ -37,6 +38,14 @@ async def test_seed_creates_dataset_and_admin(client, api, db):
         assert admin.email_verified is True
         assert verify_password("admin-password-123", admin.password_hash)
 
+        demo = (
+            await session.execute(select(User).where(User.email == "demo@example.com"))
+        ).scalar_one()
+        assert demo.is_admin is False
+        assert demo.is_consumer is True
+        assert demo.email_verified is True
+        assert verify_password("demo-password-123", demo.password_hash)
+
 
 async def test_seed_is_idempotent_without_duplicating(client, api, db):
     seed_run()
@@ -46,6 +55,7 @@ async def test_seed_is_idempotent_without_duplicating(client, api, db):
     ids_after_second = await _event_ids(db)
 
     assert second.admin_created is False
+    assert second.demo_created is False
     assert second.venues_created == 0
     assert second.events_created == 0
     assert second.ticket_links_created == 0
@@ -65,6 +75,26 @@ async def test_seed_admin_email_is_configurable(client, api, db):
             await session.execute(select(User).where(User.email == "root@example.com"))
         ).scalar_one()
         assert admin.is_admin is True
+
+
+async def test_seed_demo_user_is_configurable(client, api, db):
+    seed_run(demo_email="utente@example.com", demo_password="demo-123")
+    async with db() as session:
+        demo = (
+            await session.execute(
+                select(User).where(User.email == "utente@example.com")
+            )
+        ).scalar_one()
+        assert demo.is_admin is False
+        assert demo.is_consumer is True
+        assert verify_password("demo-123", demo.password_hash)
+
+    # the demo account can sign in immediately (verified, no email step)
+    response = await client.post(
+        f"{api}/auth/signin",
+        json={"email": "utente@example.com", "password": "demo-123"},
+    )
+    assert response.status_code == 200, response.text
 
 
 async def test_seeded_events_appear_in_public_api(client, api):

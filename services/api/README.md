@@ -46,6 +46,17 @@ Protected by the admin role (`/api/v1/admin/...`):
   lifecycle; naive datetimes are interpreted as Europe/Rome.
 - `POST/DELETE /admin/events/{id}/ticket-links` — one primary link per event,
   enforced automatically.
+- `POST /admin/uploads/event-image` — presigns a direct image upload:
+  returns `{object_key, upload_url}`; PUT the bytes to `upload_url`, then
+  store `object_key` as the event's `image_key`. Jpeg/png/webp only.
+
+## Event image storage
+Images live in S3-compatible object storage (`MINIO_*` settings). The API
+creates the bucket on first use with a **public-download** policy — images
+are public content — and public event payloads expose plain object URLs
+(`image_url`). Note: MinIO removed their images from public registries, so
+the local compose stack runs LocalStack (S3 API) instead; any S3-compatible
+server works in deployment.
 
 Geocoding requires `MAPBOX_TOKEN` in the environment; without a token venue
 writes still succeed (coordinates stay null until a manual pin is provided).

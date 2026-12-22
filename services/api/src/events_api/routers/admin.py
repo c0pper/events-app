@@ -6,6 +6,7 @@ writes: manual latitude/longitude always wins; otherwise the address is
 geocoded via the ``Geocoder`` boundary when no pin exists yet.
 """
 
+from logging import getLogger
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -15,6 +16,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from events_api.core.auth import get_current_admin
 from events_api.core.geocoding import Coordinates, Geocoder, get_geocoder
+from events_api.core.media import (
+    ensure_public_bucket,
+    presign_event_image_upload,
+    storage_client,
+)
 from events_api.db.session import get_db
 from events_api.models.enums import VenueVerification
 from events_api.models.event import Event, TicketLink
@@ -24,6 +30,8 @@ from events_api.schemas.admin import (
     EventAdmin,
     EventCreate,
     EventUpdate,
+    ImageUploadRequest,
+    ImageUploadResponse,
     TicketLinkCreate,
     VenueCreate,
     VenueUpdate,
@@ -38,6 +46,8 @@ router = APIRouter(
     # Every admin route requires an authenticated admin account.
     dependencies=[Depends(get_current_admin)],
 )
+
+logger = getLogger(__name__)
 
 
 def _point(coords: Coordinates) -> WKTElement:
@@ -213,3 +223,28 @@ async def delete_ticket_link(
         raise HTTPException(status_code=404, detail="Ticket link not found")
     await db.delete(link)
     await db.commit()
+
+
+# --- Image uploads -------------------------------------------------------------
+
+
+@router.post(
+    "/uploads/event-image",
+    response_model=ImageUploadResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_event_image_upload(
+    body: ImageUploadRequest,
+) -> ImageUploadResponse:
+    """Presign a direct upload slot; store the returned key on the event."""
+    client = storage_client()
+    try:
+        ensure_public_bucket(client)
+    except Exception as exc:  # minio/urllib3 raise a family of transport errors
+        logger.warning("Object storage unavailable: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Object storage is not available",
+        ) from exc
+    object_key, upload_url = presign_event_image_upload(body.content_type)
+    return ImageUploadResponse(object_key=object_key, upload_url=upload_url)

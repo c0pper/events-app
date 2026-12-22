@@ -134,3 +134,16 @@ class TicketLinkCreate(BaseModel):
     source: str | None = Field(None, max_length=64)
     is_primary: bool = False
     position: int = 0
+
+
+# --- Image uploads -------------------------------------------------------------
+
+
+class ImageUploadRequest(BaseModel):
+    content_type: Literal["image/jpeg", "image/png", "image/webp"]
+
+
+class ImageUploadResponse(BaseModel):
+    object_key: str
+    upload_url: str
+    expires_minutes: int = 10

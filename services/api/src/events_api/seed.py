@@ -31,6 +31,8 @@ logger = getLogger(__name__)
 ROME = ZoneInfo("Europe/Rome")
 DEFAULT_ADMIN_EMAIL = "admin@example.com"
 DEFAULT_ADMIN_PASSWORD = "admin-password-123"
+DEFAULT_DEMO_EMAIL = "demo@example.com"
+DEFAULT_DEMO_PASSWORD = "demo-password-123"
 
 VenueSeed = dict
 EventSeed = dict
@@ -39,6 +41,7 @@ EventSeed = dict
 @dataclass
 class SeedStats:
     admin_created: bool
+    demo_created: bool
     venues_created: int
     events_created: int
     ticket_links_created: int
@@ -232,30 +235,45 @@ def _upsert_ticket_link(
     return link, False
 
 
-def _upsert_admin(session: Session, email: str, password: str | None) -> bool:
+def _upsert_account(
+    session: Session,
+    email: str,
+    password: str | None,
+    *,
+    is_admin: bool,
+    default_password: str,
+) -> bool:
+    """Create a verified account, or refresh the password/role of an existing one.
+
+    `password=None` keeps an existing account's password untouched.
+    """
     user = session.execute(
         select(User).where(User.email == email.lower())
     ).scalar_one_or_none()
     if user is None:
         user = User(
             email=email.lower(),
-            password_hash=hash_password(password or DEFAULT_ADMIN_PASSWORD),
+            password_hash=hash_password(password or default_password),
             email_verified=True,
-            is_admin=True,
-            is_consumer=False,
+            is_admin=is_admin,
+            is_consumer=not is_admin,
         )
         session.add(user)
         session.flush()
         return True
-    user.is_admin = True
     user.email_verified = True
+    if is_admin:
+        user.is_admin = True
     if password is not None:
         user.password_hash = hash_password(password)
     return False
 
 
 def run(
-    admin_email: str = DEFAULT_ADMIN_EMAIL, admin_password: str | None = None
+    admin_email: str = DEFAULT_ADMIN_EMAIL,
+    admin_password: str | None = None,
+    demo_email: str = DEFAULT_DEMO_EMAIL,
+    demo_password: str | None = None,
 ) -> SeedStats:
     """Seed the database idempotently; safe to re-run."""
     if admin_password is None:
@@ -264,13 +282,32 @@ def run(
             "any deployment (events-seed --admin-password ...).",
             DEFAULT_ADMIN_PASSWORD,
         )
+    if demo_password is None:
+        logger.warning(
+            "Demo consumer uses default password %r — fine for local demos, "
+            "never in deployment.",
+            DEFAULT_DEMO_PASSWORD,
+        )
 
     engine = create_engine(get_settings().sync_database_url)
     venues_created = events_created = links_created = 0
-    admin_created = False
+    admin_created = demo_created = False
     try:
         with Session(engine) as session:
-            admin_created = _upsert_admin(session, admin_email, admin_password)
+            admin_created = _upsert_account(
+                session,
+                admin_email,
+                admin_password,
+                is_admin=True,
+                default_password=DEFAULT_ADMIN_PASSWORD,
+            )
+            demo_created = _upsert_account(
+                session,
+                demo_email,
+                demo_password,
+                is_admin=False,
+                default_password=DEFAULT_DEMO_PASSWORD,
+            )
 
             venues = {seed["name"]: _upsert_venue(session, seed) for seed in _venues()}
             venues_created = sum(created for _, created in venues.values())
@@ -292,6 +329,7 @@ def run(
 
     return SeedStats(
         admin_created=admin_created,
+        demo_created=demo_created,
         venues_created=venues_created,
         events_created=events_created,
         ticket_links_created=links_created,
@@ -306,11 +344,23 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--admin-email", default=DEFAULT_ADMIN_EMAIL)
     parser.add_argument("--admin-password", default=None)
+    parser.add_argument(
+        "--demo-user-email",
+        default=DEFAULT_DEMO_EMAIL,
+        help="Verified consumer account used to demo save/follow.",
+    )
+    parser.add_argument("--demo-user-password", default=None)
     args = parser.parse_args(argv)
 
-    stats = run(args.admin_email, args.admin_password)
+    stats = run(
+        admin_email=args.admin_email,
+        admin_password=args.admin_password,
+        demo_email=args.demo_user_email,
+        demo_password=args.demo_user_password,
+    )
     print(
         f"Seed complete: admin {'created' if stats.admin_created else 'already present'}, "
+        f"demo user {'created' if stats.demo_created else 'already present'}, "
         f"{stats.venues_created} new venues, {stats.events_created} new events, "
         f"{stats.ticket_links_created} new ticket links "
         f"(totals: {stats.venue_total} venues, {stats.event_total} events)."

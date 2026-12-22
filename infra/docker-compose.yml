@@ -15,18 +15,18 @@ services:
       timeout: 5s
       retries: 10
 
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
+  # MinIO removed their images from public registries, so local dev uses the
+  # S3-compatible LocalStack (pinned to 3.x: 4+ requires a paid license).
+  # Same S3 API the services speak (buckets, presigned PUT/GET, policies).
+  s3:
+    image: localstack/localstack:3.8
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+      SERVICES: s3
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "9000:4566"
     volumes:
-      - miniodata:/data
+      - s3data:/var/lib/localstack
 
 volumes:
   pgdata:
-  miniodata:
+  s3data:
