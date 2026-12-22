@@ -43,7 +43,7 @@ import {
 } from '../lib/presets';
 import { useSession } from '../session/SessionContext';
 import { EventDetail } from './EventDetail';
-import { EventsSheet } from './EventsSheet';
+import { EventsSheet, PEEK_HEIGHT } from './EventsSheet';
 import { ChipRow } from './FilterChips';
 import { ProfileModal } from './ProfileModal';
 import { useDiscovery } from './useDiscovery';
@@ -76,6 +76,7 @@ export function EventMapScreen() {
   const [radiusChoice, setRadiusChoice] = useState<RadiusChoice>({ kind: 'auto' });
   const [showFilters, setShowFilters] = useState(false);
   const [areaDirty, setAreaDirty] = useState(false);
+  const [sheetHeight, setSheetHeight] = useState(PEEK_HEIGHT);
   const [selected, setSelected] = useState<EventDTO | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [savedIds, setSavedIds] = useState<readonly string[]>([]);
@@ -95,7 +96,11 @@ export function EventMapScreen() {
         : null
       : radiusChoice.value;
   const activeCenter =
-    centerOverride ?? location ?? (locationStatus === 'denied' ? NAPLES_CENTER : null);
+    centerOverride ??
+    location ??
+    (locationStatus === 'denied' || locationStatus === 'unavailable'
+      ? NAPLES_CENTER
+      : null);
 
   const effectiveFilters: Filters = { ...filters, radiusKm };
 
@@ -375,7 +380,10 @@ export function EventMapScreen() {
       )}
 
       {areaDirty && (
-        <Pressable style={styles.searchAreaButton} onPress={searchThisArea}>
+        <Pressable
+          style={[styles.searchAreaButton, { bottom: sheetHeight + 12 }]}
+          onPress={searchThisArea}
+        >
           <Text style={styles.searchAreaText}>Cerca in quest&apos;area</Text>
         </Pressable>
       )}
@@ -390,6 +398,7 @@ export function EventMapScreen() {
         }
         onSelectEvent={setSelected}
         onRefresh={refresh}
+        onSnapChange={setSheetHeight}
       />
 
       <EventDetail
@@ -459,7 +468,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(11, 31, 58, 0.96)',
     borderRadius: 14,
     left: 12,
-    maxHeight: 240,
+    maxHeight: 340,
     padding: 12,
     position: 'absolute',
     right: 12,
@@ -500,7 +509,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     backgroundColor: '#E11D48',
     borderRadius: 20,
-    bottom: 236,
     paddingHorizontal: 16,
     paddingVertical: 10,
     position: 'absolute',

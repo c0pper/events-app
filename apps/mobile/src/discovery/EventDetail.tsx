@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fetchEvent, recordTicketClick } from '../api/client';
 import type { EventDTO, TicketLinkDTO } from '../api/types';
@@ -75,6 +76,7 @@ function DetailContent({
   const [data, setData] = useState<EventDTO>(fallback);
   const [loading, setLoading] = useState(true);
   const [stale, setStale] = useState(false);
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     let active = true;
@@ -120,12 +122,14 @@ function DetailContent({
       visible
       animationType="slide"
       onRequestClose={onClose}
-      statusBarTranslucent
     >
       <View style={styles.modal}>
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[
+            styles.content,
+            { paddingTop: 20 + insets.top },
+          ]}
         >
           <Pressable onPress={onClose} style={styles.closeButton}>
             <Text style={styles.closeText}>Chiudi</Text>

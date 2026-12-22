@@ -78,6 +78,17 @@ npx expo lint
 npx expo-doctor
 ```
 
+## Emulator notes (verified on Android 16 / API 36 x86_64)
+- Use hardware GL when launching the AVD (`emulator -avd <name> -gpu host`):
+  with SwiftShader, Mapbox Standard style shaders exceed the software GL
+  uniform limit and the map renders black.
+- Headless emulators need `-no-passive-gps` for `adb emu geo fix` to inject
+  positions. Even then, Google Play services' fused location provider in the
+  `google_apis` image returned no fix in our test environment, so the app
+  exercised its fallback path (Naples center, "Tutta la regione", province/city
+  filters); the granted-location path was verified with a simulated position.
+- The Expo dev-menu floating gear overlays the top-right "Filtri" button in
+  development builds; drag it aside or use a release build when testing.
+
 ## Not yet covered (M1 follow-up)
-- Device/emulator visual pass (development build run).
 - Real email delivery for signup verification (token sender is a local stub).

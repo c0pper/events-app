@@ -1,6 +1,7 @@
 import Mapbox from '@rnmapbox/maps';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { EventMapScreen } from './src/discovery/EventMapScreen';
 import { MAPBOX_TOKEN } from './src/config/env';
@@ -25,9 +26,11 @@ export default function App() {
 
   return (
     <View style={styles.container}>
-      <SessionProvider>
-        <EventMapScreen />
-      </SessionProvider>
+      <SafeAreaProvider>
+        <SessionProvider>
+          <EventMapScreen />
+        </SessionProvider>
+      </SafeAreaProvider>
       <StatusBar style="auto" />
     </View>
   );

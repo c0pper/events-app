@@ -23,7 +23,7 @@ import {
 } from '../lib/format';
 import type { SortMode } from '../lib/filters';
 
-const PEEK_HEIGHT = 220;
+export const PEEK_HEIGHT = 220;
 
 interface EventsSheetProps {
   events: EventDTO[];
@@ -33,6 +33,8 @@ interface EventsSheetProps {
   onToggleSort: () => void;
   onSelectEvent: (event: EventDTO) => void;
   onRefresh: () => void;
+  /** Reports the snap height (dp) whenever the sheet settles, so overlays can avoid it. */
+  onSnapChange?: (height: number) => void;
 }
 
 /**
@@ -47,6 +49,7 @@ export function EventsSheet({
   onToggleSort,
   onSelectEvent,
   onRefresh,
+  onSnapChange,
 }: EventsSheetProps) {
   const { height: windowHeight } = useWindowDimensions();
   const snaps = useMemo(
@@ -80,6 +83,7 @@ export function EventsSheet({
       onPanResponderRelease: (_, gesture) => {
         const projected = dragStartHeight.current - gesture.dy - gesture.vy * 90;
         const target = nearestSnap(projected, snaps);
+        onSnapChange?.(target);
         Animated.spring(animatedHeight, {
           toValue: target,
           speed: 18,
@@ -93,6 +97,7 @@ export function EventsSheet({
   const toggleExpanded = () => {
     animatedHeight.stopAnimation((value) => {
       const target = value > snaps[0] + 24 ? snaps[0] : snaps[1];
+      onSnapChange?.(target);
       Animated.spring(animatedHeight, {
         toValue: target,
         speed: 18,
@@ -101,6 +106,12 @@ export function EventsSheet({
       }).start();
     });
   };
+
+  const eventCountLabel = loading
+    ? 'Caricamento…'
+    : events.length === 1
+      ? '1 evento'
+      : `${events.length} eventi`;
 
   return (
     <Animated.View style={[styles.sheet, { height: animatedHeight }]}>
@@ -111,9 +122,7 @@ export function EventsSheet({
       </View>
       <View style={styles.headerRow}>
         <Pressable onPress={toggleExpanded} style={styles.countArea}>
-          <Text style={styles.count}>
-            {loading ? 'Caricamento…' : `${events.length} eventi`}
-          </Text>
+          <Text style={styles.count}>{eventCountLabel}</Text>
         </Pressable>
         <Pressable style={styles.sortButton} onPress={onToggleSort}>
           <Text style={styles.sortText}>

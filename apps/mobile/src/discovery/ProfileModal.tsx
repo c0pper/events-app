@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   ApiError,
@@ -39,15 +40,15 @@ export function ProfileModal({
   onFollowedChanged,
 }: ProfileModalProps) {
   const { session } = useSession();
+  const insets = useSafeAreaInsets();
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
       onRequestClose={onClose}
-      statusBarTranslucent
     >
-      <View style={styles.modal}>
+      <View style={[styles.modal, { paddingTop: 16 + insets.top }]}>
         <View style={styles.headerRow}>
           <Text style={styles.title}>Area personale</Text>
           <Pressable onPress={onClose} style={styles.closeButton}>
@@ -325,7 +326,7 @@ const styles = StyleSheet.create({
   modal: {
     backgroundColor: '#0B1F3A',
     flex: 1,
-    paddingTop: 64,
+    paddingTop: 16,
   },
   headerRow: {
     alignItems: 'center',
