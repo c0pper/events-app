@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from events_api.core.config import get_settings
-from events_api.routers import events, health
+from events_api.routers import auth, events, health, me
 
 settings = get_settings()
 
@@ -15,7 +15,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(health.router)
+app.include_router(auth.router, prefix=settings.api_prefix)
 app.include_router(events.router, prefix=settings.api_prefix)
+app.include_router(me.router, prefix=settings.api_prefix)
 
 
 @app.get("/")
