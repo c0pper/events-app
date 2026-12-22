@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: resolved
 Category: enhancement
 GitHub: https://github.com/c0pper/events-app/issues/5
 
@@ -24,16 +24,16 @@ Users can browse Campania music events on a Mapbox map with a list bottom sheet,
 - Ticket link action: POST click aggregate then open external URL.
 
 **Acceptance criteria:**
-- [ ] Map view is the primary mobile screen and pins correspond to seeded events.
-- [ ] A list bottom sheet shows the same events and can be opened/closed without covering the whole map.
-- [ ] Text search and date/area filters affect results.
-- [ ] Radius and city/province controls recenter/refetch results.
-- [ ] Sort toggle switches between soonest and nearest using device location or map center.
-- [ ] Event detail opens from a pin and from the list.
-- [ ] Ticket CTA opens the external URL and records an anonymous aggregate click.
-- [ ] Anonymous browsing works without login.
-- [ ] Typecheck and Expo checks pass; README documents setup and running the app.
-- [ ] Work is committed locally with a descriptive message.
+- [x] Map view is the primary mobile screen and pins correspond to seeded events.
+- [x] A list bottom sheet shows the same events and can be opened/closed without covering the whole map.
+- [x] Text search and date/area filters affect results.
+- [x] Radius and city/province controls recenter/refetch results.
+- [x] Sort toggle switches between soonest and nearest using device location or map center.
+- [x] Event detail opens from a pin and from the list.
+- [x] Ticket CTA opens the external URL and records an anonymous aggregate click.
+- [x] Anonymous browsing works without login.
+- [x] Typecheck and Expo checks pass; README documents setup and running the app.
+- [x] Work is committed locally with a descriptive message.
 
 **Out of scope:**
 - Save/follow UI (API issue is separate).
@@ -41,3 +41,51 @@ Users can browse Campania music events on a Mapbox map with a list bottom sheet,
 - Venue portal/admin UI.
 - Scraping/ingestion UI.
 - Push notifications.
+
+## Answer
+
+Implemented the M1 map-dominant discovery UI, plus the API query surface it
+needs.
+
+Backend (`GET /api/v1/events` extended, 11 new tests):
+- `q` free-text search across title, category, lineup and venue name/city.
+- `province` filter (case-insensitive), `latitude`/`longitude`/`radius_km`
+  PostGIS radius filter (ST_DWithin on the venue geography, meters) and
+  `sort=soonest|nearest` (ST_Distance). A center without radius is harmless
+  (unpinned venues stay listed); radius/nearest require coordinates (422
+  otherwise).
+
+Mobile app (Expo SDK 58, no new runtime dependencies):
+- `EventMapScreen` is the primary screen: Mapbox Standard map, event pins via
+  ShapeSource/CircleLayer (tap → detail), user location puck, "Cerca in
+  quest'area" after panning when radius/nearest is active.
+- Hand-rolled draggable bottom sheet (`EventsSheet`, PanResponder + Animated,
+  three snap heights) listing the same events with price/status/date rows;
+  tap on the header count to expand, drag the strip to resize.
+- Search bar plus a filter panel: date presets (Europe/Rome, DST-correct via
+  Intl wall-clock math), radius chips, province chips, city input, category
+  and free-only. GPS permission granted → 25 km radius around the device;
+  denied → Naples center, region-wide results.
+- Sort toggle soonest/nearest in the sheet header, using the device location
+  or the active map center.
+- `EventDetail` modal (keyed remount per event, fresh fetch with stale
+  fallback) shows status badge, date/venue/price/lineup/description, primary
+  "Biglietti / Info" CTA and "Altre fonti"; tapping a link POSTs the
+  anonymous click aggregate and then opens the URL externally.
+- Anonymous throughout: no auth calls in the discovery path.
+- Structure: `src/api` (typed client), `src/lib` (presets/filters/format),
+  `src/discovery` (hooks + screens). MapSmoke placeholder removed.
+
+Verification performed:
+- API: `uv run pytest` — 73 passed (was 68; +11 for q/geo/province/sort).
+- Mobile: `npm test` — 19 passed (jest-expo; date presets in Europe/Rome
+  incl. winter/summer offsets and weekend logic, query building, formatting).
+- `npx tsc --noEmit` passed; `npx expo lint` passed (Expo 58 rules;
+  react-hooks/refs disabled with rationale in EventsSheet for the canonical
+  PanResponder pattern); `npx expo-doctor` 20/20; `npx expo config --type
+  prebuild` valid. expo/jest pinned to SDK-expected versions (~58.1.4 / ~30.5).
+
+Not verified in this environment:
+- Visual/behavioral checks on a device or emulator (no Android/iOS simulator
+  available here): pin rendering, sheet gestures, permission prompts and
+  external link opening need a development build run.

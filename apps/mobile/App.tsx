@@ -1,8 +1,13 @@
+import Mapbox from '@rnmapbox/maps';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { MapSmoke } from './src/components/MapSmoke';
+import { EventMapScreen } from './src/discovery/EventMapScreen';
 import { MAPBOX_TOKEN } from './src/config/env';
+
+if (MAPBOX_TOKEN) {
+  Mapbox.setAccessToken(MAPBOX_TOKEN);
+}
 
 export default function App() {
   if (!MAPBOX_TOKEN) {
@@ -19,7 +24,7 @@ export default function App() {
 
   return (
     <View style={styles.container}>
-      <MapSmoke />
+      <EventMapScreen />
       <StatusBar style="auto" />
     </View>
   );
